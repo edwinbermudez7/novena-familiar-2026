@@ -1,9 +1,135 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Novena en Familia 2026</title><style>*{box-sizing:border-box}body{margin:0;background:#103c2b;color:#fff;font:16px system-ui}main{max-width:520px;margin:auto;padding:20px}header,footer{text-align:center;color:#f4d68b}section{background:#20513d;padding:20px;border-radius:20px;margin:16px 0}input,button{font:inherit;border:0;border-radius:12px;padding:14px;width:100%}input{margin:10px 0}button{background:#bd3041;color:white;font-weight:bold;cursor:pointer;margin-top:10px}button:disabled{opacity:.45;cursor:default}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.gift{background:#b52e3c;min-height:85px;font-size:28px;border:3px solid transparent}.gift:nth-child(3n+2){background:#a47a27}.gift:nth-child(3n){background:#398060}.gift.selected{border-color:#ffe39a}.gift small{display:block;font-size:13px}.day{padding:12px 0;border-bottom:1px solid #ffffff33}#msg{color:#ffe39a;min-height:24px}.confetti{position:fixed;top:-20px;pointer-events:none;animation:fall 2s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}} .team{background:#103c2b;border:1px solid #d6b46a;border-radius:14px;padding:14px;margin:12px 0}.team h3{color:#f4d68b;margin:0 0 8px}.team p{margin:0;line-height:1.6}</style></head><body><main><header><small>✦ NAVIDAD 2026 ✦</small><h1>🎄 Novena en Familia</h1><p>16 al 24 de diciembre · 7 personas · 2 días grupales</p></header><section><label for="nombre">Escribe tu nombre</label><input id="nombre" autocomplete="off" placeholder="Tu nombre"><p>Escoge un regalo misterioso.</p><div class="grid" id="regalos"></div><p id="msg" role="status"></p><button id="sortear" disabled>🎁 Descubrir mi día</button></section><section><h2>📅 Cronograma familiar</h2><p id="progreso">Conectando...</p><div id="resultados"></div><button id="compartir" disabled>Compartir por WhatsApp</button><button id="actualizar">Actualizar resultados</button></section><section><h2>👨‍👩‍👧‍👦 Novenas grupales</h2><div id="grupos" aria-live="polite">Los grupos se sortearán cuando participen las siete personas.</div></section><footer>❤️ La Navidad nos une</footer></main><script>
-const url='https://txmnfejpqzxjllenkftc.supabase.co',key='sb_publishable_3W8FJpeIBIIeez8jp3HsVg_gWxa9XZR',names=['Angelo','Benicio','Silvia','Mary','Edwin','Stephanie','Sandra'];const $=id=>document.getElementById(id);let state=null,selected=null,busy=false,seq=0,groups=null,groupError=false;
-async function rpc(fn,args={}){const r=await fetch(url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw Error('Error de conexión ('+r.status+')');return r.json()}
-function render(){if(!state)return;const n=$('nombre').value.trim().toLowerCase();const done=state.regalos.some(r=>r.ocupado&&r.nombre?.toLowerCase()===n);if(state.regalos.some(r=>r.id===selected&&r.ocupado))selected=null;$('regalos').replaceChildren();for(const r of state.regalos){const b=document.createElement('button');b.className='gift'+(selected===r.id?' selected':'');b.disabled=busy||r.ocupado||state.finalizado||done;b.textContent=r.ocupado||state.finalizado?'🔓':'🎁';const s=document.createElement('small');s.textContent=r.dia?r.dia+' dic':'Regalo '+r.id;b.append(s);b.onclick=()=>{selected=r.id;render()};$('regalos').append(b)}$('sortear').disabled=busy||!selected||done||state.finalizado||!names.some(x=>x.toLowerCase()===n);$('progreso').textContent=state.participaron+' de 7 participantes · '+(state.finalizado?'Sorteo finalizado':'Sorteo abierto');$('resultados').replaceChildren();for(let d=16;d<=24;d++){const r=state.regalos.find(x=>x.dia===d);const row=document.createElement('div');row.className='day';row.textContent=d+' de diciembre — '+(r?.nombre||'Pendiente');const g=groups?.find(x=>x.dia===d);if(g)row.textContent+=': '+g.integrantes.join(', ');$('resultados').append(row)}$('compartir').disabled=false;renderGroups()}
-function renderGroups(){const el=$('grupos');el.replaceChildren();if(!state.finalizado){el.textContent='Los grupos se sortearán automáticamente cuando participen las siete personas. Cada persona tendrá un día individual y uno grupal.';return}if(!groups){el.textContent=groupError?'No se pudieron consultar los grupos. Pulsa Actualizar resultados para reintentar.':'Preparando los grupos...';return}for(const g of groups){const box=document.createElement('div');box.className='team';const h=document.createElement('h3');h.textContent='📅 '+g.dia+' de diciembre · '+g.integrantes.length+' integrantes';const p=document.createElement('p');p.textContent=g.integrantes.join(' · ');box.append(h,p);el.append(box)}}
-async function refresh(){const s=++seq;try{const v=await rpc('estado_sorteo');if(s===seq){state=v;render();if(v.finalizado&&!groups){try{const data=await rpc("obtener_grupos");if(s===seq){if(!data.finalizado||!Array.isArray(data.grupos)||data.grupos.length!==2)throw Error("Grupos pendientes");groups=data.grupos;groupError=false;render()}}catch(e){if(s===seq){groupError=true;render()}}}}}catch(e){if(s===seq)$('msg').textContent=e.message+'; intenta actualizar.'}}
-$('nombre').oninput=render;$('actualizar').onclick=refresh;$('sortear').onclick=async()=>{if(busy||!selected)return;const name=names.find(x=>x.toLowerCase()===$('nombre').value.trim().toLowerCase());if(!name)return;if(!confirm('¿Confirmas tu regalo, '+name+'?'))return;busy=true;render();try{const r=await rpc('sortear_regalo',{p_nombre:name,p_regalo:selected});$('msg').textContent=r.ok?'🎉 ¡Felicidades, '+name+'! Tu día es el '+r.dia+' de diciembre.':r.mensaje+(r.dia?' Tu día: '+r.dia+' de diciembre.':'');if(r.ok){for(let i=0;i<45;i++){const e=document.createElement('span');e.className='confetti';e.textContent=['✦','●','★'][i%3];e.style.left=Math.random()*100+'vw';e.style.color=['#ffd56a','#ef4455','#fff'][i%3];e.style.animationDelay=Math.random()*.6+'s';document.body.append(e);setTimeout(()=>e.remove(),2800)}}selected=null}catch(e){$('msg').textContent=e.message+'; actualiza para verificar si se guardó.'}finally{await refresh();busy=false;render()}};
-$('compartir').onclick=()=>{if(!state)return;const lines=[];for(let d=16;d<=24;d++){const r=state.regalos.find(x=>x.dia===d);const g=groups?.find(x=>x.dia===d);lines.push(d+' de diciembre: '+(r?.nombre||'Pendiente')+(g?' — '+g.integrantes.join(', '):''))}location.href='https://wa.me/?text='+encodeURIComponent('🎄 Novena en Familia 2026\n'+lines.join('\n')+'\n'+location.href)};refresh();setInterval(()=>{if(!busy)refresh()},5000);
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Novena en Familia 2026</title><style>*{box-sizing:border-box}body{margin:0;background:#103c2b;color:#fff;font:16px system-ui}main{max-width:520px;margin:auto;padding:20px}header,footer{text-align:center;color:#f4d68b}section{background:#20513d;padding:20px;border-radius:20px;margin:16px 0}input,button{font:inherit;border:0;border-radius:12px;padding:14px;width:100%}input{margin:10px 0}button{background:#bd3041;color:white;font-weight:bold;cursor:pointer;margin-top:10px}button:disabled{opacity:.45;cursor:default}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.gift{background:#b52e3c;min-height:85px;font-size:28px;border:3px solid transparent}.gift:nth-child(3n+2){background:#a47a27}.gift:nth-child(3n){background:#398060}.gift.selected{border-color:#ffe39a}.gift small{display:block;font-size:13px}.day{padding:12px 0;border-bottom:1px solid #ffffff33}#msg{color:#ffe39a;min-height:24px}.confetti{position:fixed;top:-20px;pointer-events:none;animation:fall 2s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}} .team{background:#103c2b;border:1px solid #d6b46a;border-radius:14px;padding:14px;margin:12px 0}.team h3{color:#f4d68b;margin:0 0 8px}.team p{margin:0;line-height:1.6}[hidden]{display:none!important}.special{background:#103c2b;border:1px solid #d6b46a;padding:16px;border-radius:16px;text-align:center;margin:14px 0}.special button{background:#a47a27;font-size:18px}.special p{line-height:1.5;color:#f4d68b}@media(prefers-reduced-motion:reduce){.confetti{display:none}}</style></head><body><main><header><small>✦ NAVIDAD 2026 ✦</small><h1>🎄 Novena en Familia</h1><p id="subtitulo">16 al 24 de diciembre</p></header><section><label for="nombre">Escribe tu nombre</label><input id="nombre" autocomplete="off" placeholder="Tu nombre"><p id="instruccion">Escoge un regalo misterioso.</p><div class="grid" id="regalos"></div><div id="especial" class="special" hidden><h2>🎁 Regalo especial</h2><p id="especial-texto"></p><button id="abrir-especial" hidden>🎁 Abrir mi regalo</button></div><p id="msg" role="status"></p><button id="sortear" disabled>🎁 Descubrir mi día</button></section><section><h2>📅 Cronograma familiar</h2><p id="progreso">Conectando...</p><div id="resultados"></div><button id="compartir" disabled>Compartir por WhatsApp</button><button id="actualizar">Actualizar resultados</button></section><section><h2>👨‍👩‍👧‍👦 Novena grupal</h2><div id="grupos" aria-live="polite">Los grupos se sortearán cuando participen las siete personas.</div></section><footer>❤️ La Navidad nos une</footer></main><script>
+const url='https://txmnfejpqzxjllenkftc.supabase.co',key='sb_publishable_3W8FJpeIBIIeez8jp3HsVg_gWxa9XZR',names=['Angelo','Benicio','Silvia','Mary','Edwin','Stephanie','Sandra'];
+const $=id=>document.getElementById(id);
+let state=null,selected=null,busy=false,refreshing=false,groups=[],special=null;
+const normalized=()=>$('nombre').value.trim().toLowerCase();
+async function rpc(fn,args={}){
+  const response=await fetch(url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(args)});
+  if(!response.ok){const err=new Error('Error de conexión ('+response.status+')');err.status=response.status;throw err;}
+  return response.json();
+}
+function dayLabel(d){
+  const r=state.regalos.find(x=>x.dia===d);
+  const g=groups.find(x=>x.dia===d);
+  return (r?.nombre||'Pendiente')+(g?' — '+g.integrantes.join(', '):'');
+}
+function render(){
+  if(!state)return;
+  const n=normalized(),isLeislie=n==='leislie';
+  const originalDone=state.original_finalizado??state.finalizado;
+  const done=state.regalos.some(r=>r.ocupado&&r.nombre?.toLowerCase()===n);
+  if(state.regalos.some(r=>r.id===selected&&r.ocupado))selected=null;
+  $('regalos').hidden=isLeislie;
+  $('sortear').hidden=isLeislie;
+  $('regalos').replaceChildren();
+  for(const r of state.regalos){
+    const b=document.createElement('button');
+    b.className='gift'+(selected===r.id?' selected':'');
+    b.disabled=busy||r.ocupado||originalDone||done;
+    b.textContent=r.ocupado||originalDone?'🔓':'🎁';
+    const s=document.createElement('small');
+    s.textContent=r.dia?r.dia+' dic':'Regalo '+r.id;
+    b.append(s);
+    b.onclick=()=>{selected=r.id;render()};
+    $('regalos').append(b);
+  }
+  $('sortear').disabled=busy||!selected||done||originalDone||!names.some(x=>x.toLowerCase()===n);
+  $('especial').hidden=!isLeislie;
+  $('instruccion').textContent=isLeislie?'Tu regalo es especial. Ábrelo para descubrir tu día.':'Escoge un regalo misterioso.';
+  if(isLeislie){
+    if(!special||!special.disponible){
+      $('especial-texto').textContent='El regalo especial aún no está habilitado. Actualiza los resultados en unos momentos.';
+      $('abrir-especial').hidden=true;
+    }else if(special.reclamado){
+      $('especial-texto').textContent='🎉 ¡Felicidades, Leislie! Tu novena individual es el '+special.dia+' de diciembre.';
+      $('abrir-especial').hidden=true;
+    }else{
+      $('especial-texto').textContent='🎁 ¡Hay un regalo reservado para ti!';
+      $('abrir-especial').hidden=false;
+      $('abrir-especial').disabled=busy;
+    }
+  }
+  $('subtitulo').textContent=special?.reclamado?'16 al 24 de diciembre · 8 días individuales · 1 día grupal':'16 al 24 de diciembre · '+(special?.disponible?'8 personas':'7 personas')+' · 2 días grupales';
+  $('progreso').textContent=state.participaron+' de '+state.total+' participantes · '+(state.finalizado?'Sorteo finalizado':originalDone?'Regalo especial pendiente':'Sorteo abierto');
+  $('resultados').replaceChildren();
+  for(let d=16;d<=24;d++){
+    const row=document.createElement('div');
+    row.className='day';
+    row.textContent=d+' de diciembre — '+dayLabel(d);
+    $('resultados').append(row);
+  }
+  $('compartir').disabled=false;
+  renderGroups(originalDone);
+}
+function renderGroups(originalDone){
+  const el=$('grupos');
+  el.replaceChildren();
+  if(!originalDone){el.textContent='Los grupos se sortearán cuando participen las siete personas iniciales.';return;}
+  if(!groups.length){el.textContent='Consultando grupos...';return;}
+  for(const g of groups){
+    const box=document.createElement('div');box.className='team';
+    const h=document.createElement('h3');h.textContent='📅 '+g.dia+' de diciembre · '+g.integrantes.length+' integrantes';
+    const p=document.createElement('p');p.textContent=g.integrantes.join(' · ');
+    box.append(h,p);el.append(box);
+  }
+}
+async function refresh(force=false){
+  if(refreshing||(!force&&busy))return;
+  refreshing=true;
+  try{
+    let v,gs,sp;
+    try{
+      v=await rpc('estado_novena_v2');
+      gs=v.grupos;
+      sp=v.especial;
+      if(!Array.isArray(gs)||!sp)throw Error('Respuesta incompleta del sorteo');
+    }catch(e){
+      if(e.status!==404)throw e;
+      v=await rpc('estado_sorteo');
+      sp=null;
+      gs=groups;
+      if(v.finalizado){const g=await rpc('obtener_grupos');gs=g.grupos||[];}
+    }
+    state=v;groups=gs;special=sp;render();
+  }catch(e){$('msg').textContent=e.message+'; intenta actualizar.'}
+  finally{refreshing=false}
+}
+function confeti(){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<45;i++){
+    const e=document.createElement('span');e.className='confetti';e.textContent=['✦','●','★'][i%3];e.style.left=Math.random()*100+'vw';e.style.color=['#ffd56a','#ef4455','#fff'][i%3];e.style.animationDelay=Math.random()*.6+'s';document.body.append(e);setTimeout(()=>e.remove(),2800)
+  }
+}
+$('nombre').oninput=()=>{selected=null;$('msg').textContent='';render()};
+$('actualizar').onclick=()=>refresh();
+$('sortear').onclick=async()=>{
+  if(busy||refreshing||!selected)return;
+  const name=names.find(x=>x.toLowerCase()===normalized());
+  if(!name||!confirm('¿Confirmas tu regalo, '+name+'?'))return;
+  const gift=selected;busy=true;render();
+  try{
+    const r=await rpc('sortear_regalo',{p_nombre:name,p_regalo:gift});
+    $('msg').textContent=r.ok?'🎉 ¡Felicidades, '+name+'! Tu día es el '+r.dia+' de diciembre.':r.mensaje+(r.dia?' Tu día: '+r.dia+' de diciembre.':'');
+    if(r.ok)confeti();selected=null;
+  }catch(e){$('msg').textContent=e.message+'; actualiza para verificar si se guardó.'}
+  finally{await refresh(true);busy=false;render()}
+};
+$('abrir-especial').onclick=async()=>{
+  if(busy||refreshing||normalized()!=='leislie'||!special?.disponible||special.reclamado)return;
+  if(!confirm('Leislie, ¿quieres abrir tu regalo especial?'))return;
+  busy=true;render();
+  try{
+    const r=await rpc('reclamar_regalo_leislie',{p_nombre:'Leislie'});
+    if(r.ok){$('msg').textContent='🎉 ¡Felicidades, Leislie! Tu día individual es el '+r.dia+' de diciembre.';confeti();}
+    else $('msg').textContent=r.mensaje||'No se pudo abrir el regalo.';
+  }catch(e){$('msg').textContent=e.message+'; actualiza para verificar si se guardó.'}
+  finally{await refresh(true);busy=false;render()}
+};
+$('compartir').onclick=()=>{
+  if(!state)return;
+  const lines=[];
+  for(let d=16;d<=24;d++)lines.push(d+' de diciembre: '+dayLabel(d));
+  location.href='https://wa.me/?text='+encodeURIComponent('🎄 Novena en Familia 2026\n'+lines.join('\n')+'\n'+location.href);
+};
+refresh();setInterval(()=>refresh(),5000);
 </script></body></html>
